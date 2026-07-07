@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Data & models (large files — download/train locally)
+data/raw/**/*
+data/processed/**/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+models/*.pt
+results/**/*
+!models/.gitkeep
+!results/.gitkeep
+
+# Jupyter
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Temp
+*.tmp
+gradcam_output.png
