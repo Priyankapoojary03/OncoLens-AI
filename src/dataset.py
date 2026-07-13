@@ -18,6 +18,7 @@ from sklearn.model_selection import train_test_split
 
 import config
 
+
 # ==========================================================
 # Class Mapping
 # ==========================================================
@@ -109,7 +110,7 @@ class CystUltrasoundDataset(Dataset):
 
             for extension in config.IMAGE_EXTENSIONS:
 
-                for img_path in class_dir.glob(f"*{extension}"):
+                for img_path in sorted(class_dir.glob(f"*{extension}")):
 
                     self.samples.append((img_path, label))
 
@@ -162,27 +163,34 @@ def get_dataloaders(
 
     val_split=config.VALIDATION_SPLIT,
 
+    test_split=config.TEST_SPLIT,
+
     seed=config.SEED
 
 ):
 
+    # ======================================================
+    # Load Full Dataset
+    # ======================================================
+
     full_dataset = CystUltrasoundDataset(
-
         processed_dir,
-
         transform=None
-
     )
 
     labels = full_dataset.get_labels()
 
     indices = np.arange(len(full_dataset))
 
-    train_idx, val_idx = train_test_split(
+    # ======================================================
+    # Train / Temporary Split
+    # ======================================================
+
+    train_idx, temp_idx = train_test_split(
 
         indices,
 
-        test_size=val_split,
+        test_size=val_split + test_split,
 
         stratify=labels,
 
@@ -190,37 +198,67 @@ def get_dataloaders(
 
     )
 
+    # ======================================================
+    # Validation / Test Split
+    # ======================================================
+
+    temp_labels = labels[temp_idx]
+
+    test_ratio = test_split / (val_split + test_split)
+
+    val_idx, test_idx = train_test_split(
+
+        temp_idx,
+
+        test_size=test_ratio,
+
+        stratify=temp_labels,
+
+        random_state=seed
+
+    )
+
+    # ======================================================
+    # Create Datasets
+    # ======================================================
+
     train_dataset = CystUltrasoundDataset(
-
         processed_dir,
-
         transform=get_transforms(train=True)
-
     )
 
     val_dataset = CystUltrasoundDataset(
-
         processed_dir,
-
         transform=get_transforms(train=False)
-
     )
 
+    test_dataset = CystUltrasoundDataset(
+        processed_dir,
+        transform=get_transforms(train=False)
+    )
+
+    # ======================================================
+    # Create Subsets
+    # ======================================================
+
     train_subset = torch.utils.data.Subset(
-
         train_dataset,
-
         train_idx
-
     )
 
     val_subset = torch.utils.data.Subset(
-
         val_dataset,
-
         val_idx
-
     )
+
+    test_subset = torch.utils.data.Subset(
+        test_dataset,
+        test_idx
+    )
+
+    # ======================================================
+    # Create DataLoaders
+    # ======================================================
 
     train_loader = DataLoader(
 
@@ -254,4 +292,34 @@ def get_dataloaders(
 
     )
 
-    return train_loader, val_loader, labels
+    test_loader = DataLoader(
+
+        test_subset,
+
+        batch_size=batch_size,
+
+        shuffle=False,
+
+        num_workers=config.NUM_WORKERS,
+
+        pin_memory=torch.cuda.is_available(),
+
+        persistent_workers=config.NUM_WORKERS > 0
+
+    )
+
+    # ======================================================
+    # Dataset Information
+    # ======================================================
+
+    print(f"Training Images   : {len(train_subset)}")
+
+    print(f"Validation Images : {len(val_subset)}")
+
+    print(f"Testing Images    : {len(test_subset)}")
+
+    # ======================================================
+    # Return DataLoaders
+    # ======================================================
+
+    return train_loader, val_loader, test_loader, labels

@@ -63,16 +63,14 @@ def evaluate(
     # Load Dataset
     # =====================================================
 
-    print("\nLoading validation dataset...\n")
+    print("\nLoading test dataset...\n")
 
-    _, val_loader, _ = get_dataloaders(
-
+    _, _, test_loader, _ = get_dataloaders(
         processed_dir=data_dir,
-
         batch_size=batch_size
-
     )
-    print(f"Validation Images : {len(val_loader.dataset)}")
+
+    print(f"Testing Images : {len(test_loader.dataset)}")
     # =====================================================
     # Load Model
     # =====================================================
@@ -122,7 +120,7 @@ def evaluate(
 
         for images, labels in tqdm(
 
-            val_loader,
+            test_loader,
 
             desc="Evaluating"
 

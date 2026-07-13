@@ -345,7 +345,7 @@ def train_model(
 
     print("Loading Dataset...")
 
-    train_loader, val_loader, labels = get_dataloaders(
+    train_loader, val_loader,test_loader, labels = get_dataloaders(
 
         processed_dir=data_dir,
 
@@ -363,7 +363,15 @@ def train_model(
 
     print(f"Training Images   : {len(train_loader.dataset)}")
     print(f"Validation Images : {len(val_loader.dataset)}")
-    print(f"Total Images      : {len(train_loader.dataset) + len(val_loader.dataset)}")
+    print(f"Testing Images    : {len(test_loader.dataset)}")
+
+    total_images = (
+        len(train_loader.dataset)
+        + len(val_loader.dataset)
+        + len(test_loader.dataset)
+    )
+
+    print(f"Total Images      : {total_images}")
     print_separator()
 
     print("Loading Model...")
@@ -401,10 +409,13 @@ def train_model(
         # ======================================================
     # Loss Function
     # ======================================================
+    train_indices = np.asarray(train_loader.dataset.indices)
+
+    train_labels = labels[train_indices]
 
     criterion = compute_weighted_loss(
 
-        labels,
+        train_labels,
 
         DEVICE,
 
