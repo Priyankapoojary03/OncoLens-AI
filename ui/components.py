@@ -47,64 +47,68 @@ def render_disclaimer() -> None:
     )
 
 
-def render_sidebar_settings(project_root: Path) -> dict[str, Any]:
-    st.sidebar.markdown(
-        f"### {config.PROJECT_NAME}",
-        help="Clinical decision support for ultrasound cyst analysis",
-    )
-    st.sidebar.caption(f"Version {config.VERSION} · {config.AUTHOR}")
-    st.sidebar.markdown("---")
+def render_sidebar_settings(project_root: Path) -> dict:
+    """Render sidebar navigation and ensemble configuration."""
 
-    page = st.sidebar.radio(
-        "Navigation",
-        ["Analysis Workstation", "Prediction History", "System Info"],
-        label_visibility="collapsed",
-    )
+    with st.sidebar:
+        st.markdown("## OncoLens AI")
+        st.caption("Clinical Decision Support System")
 
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("**Model Configuration**")
+        st.markdown("---")
 
-    architecture = st.sidebar.selectbox(
-        "Architecture",
-        config.SUPPORTED_MODELS,
-        index=config.SUPPORTED_MODELS.index(config.DEFAULT_MODEL),
-    )
+        page = st.radio(
+            "Navigation",
+            [
+                "Analysis Workstation",
+                "Prediction History",
+                "System Info",
+            ],
+        )
 
-    default_ckpt = default_checkpoint_path(architecture, project_root)
-    try:
-        ckpt_display = str(default_ckpt.relative_to(project_root))
-    except ValueError:
-        ckpt_display = str(default_ckpt)
-    checkpoint_input = st.sidebar.text_input(
-        "Checkpoint path",
-        value=ckpt_display,
-    )
-    checkpoint = resolve_path(checkpoint_input, project_root)
+        st.markdown("---")
+        st.markdown("### Ensemble Configuration")
 
-    use_clahe = st.sidebar.checkbox("CLAHE preprocessing", value=True)
-    show_gradcam = st.sidebar.checkbox("Generate Grad-CAM", value=True)
-    auto_pdf = st.sidebar.checkbox("Auto-generate PDF report", value=True)
+        st.info(
+            "Three-model weighted ensemble\n\n"
+            "**ResNet50:** 60%\n\n"
+            "**DenseNet121:** 20%\n\n"
+            "**EfficientNet-B0:** 20%\n\n"
+            "**Decision Threshold:** 0.52"
+        )
 
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("**Compute**")
-    import torch
+        st.markdown("### Analysis Options")
 
-    if torch.cuda.is_available():
-        st.sidebar.success(f"GPU: {torch.cuda.get_device_name(0)}")
-    else:
-        st.sidebar.info("Running on CPU")
+        use_clahe = st.checkbox(
+            "Apply CLAHE enhancement",
+            value=True,
+        )
 
-    model_status = "Ready" if checkpoint.exists() else "Checkpoint missing"
-    st.sidebar.metric("Model status", model_status)
+        show_gradcam = st.checkbox(
+            "Generate Grad-CAM explanation",
+            value=True,
+        )
+
+        auto_pdf = st.checkbox(
+            "Automatically generate PDF report",
+            value=True,
+        )
+
+        st.markdown("---")
+
+        st.caption(
+            "Validated test performance\n\n"
+            "Accuracy: 88.66%  •  ROC-AUC: 0.9291"
+        )
 
     return {
         "page": page,
-        "architecture": architecture,
-        "checkpoint": checkpoint,
+        "architecture": "ensemble",
+        "checkpoint": None,
         "use_clahe": use_clahe,
         "show_gradcam": show_gradcam,
         "auto_pdf": auto_pdf,
     }
+
 
 
 def render_patient_form() -> dict[str, Any]:
