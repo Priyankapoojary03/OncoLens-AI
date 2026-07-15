@@ -228,21 +228,21 @@ def render_imaging_panel(
     if show_gradcam and result.gradcam_overlay is not None:
         c1, c2, c3 = st.columns(3)
         with c1:
-            st.image(raw_image, caption="Original ultrasound", use_container_width=True)
+            st.image(raw_image, caption="Original ultrasound", width="stretch")
         with c2:
-            st.image(result.preprocessed_image, caption="Preprocessed (denoise + CLAHE)", use_container_width=True)
+            st.image(result.preprocessed_image, caption="Preprocessed (denoise + CLAHE)", width="stretch")
         with c3:
             st.image(
                 result.gradcam_overlay,
                 caption="Grad-CAM · AI attention map",
-                use_container_width=True,
+                width="stretch",
             )
     else:
         c1, c2 = st.columns(2)
         with c1:
-            st.image(raw_image, caption="Original ultrasound", use_container_width=True)
+            st.image(raw_image, caption="Original ultrasound", width="stretch")
         with c2:
-            st.image(result.preprocessed_image, caption="Preprocessed input", use_container_width=True)
+            st.image(result.preprocessed_image, caption="Preprocessed input", width="stretch")
 
     st.markdown("</div>", unsafe_allow_html=True)
 
@@ -260,7 +260,7 @@ def render_downloads(result: AnalysisResult) -> None:
                     data=f.read(),
                     file_name=result.pdf_path.name,
                     mime="application/pdf",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
     if result.processed_image_path and result.processed_image_path.exists():
@@ -271,7 +271,7 @@ def render_downloads(result: AnalysisResult) -> None:
                     data=f.read(),
                     file_name=result.processed_image_path.name,
                     mime="image/png",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
     if result.heatmap_path and result.heatmap_path.exists():
@@ -282,7 +282,7 @@ def render_downloads(result: AnalysisResult) -> None:
                     data=f.read(),
                     file_name=result.heatmap_path.name,
                     mime="image/png",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
     if result.raw_image_path and result.raw_image_path.exists():
@@ -293,7 +293,7 @@ def render_downloads(result: AnalysisResult) -> None:
                     data=f.read(),
                     file_name=result.raw_image_path.name,
                     mime="image/png",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
     st.markdown("</div>", unsafe_allow_html=True)
@@ -327,7 +327,7 @@ def render_history_page(project_root: Path) -> None:
         return
 
     df = history_to_dataframe(records)
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    st.dataframe(df, width="stretch", hide_index=True)
 
     col1, col2, col3 = st.columns(3)
 
@@ -338,11 +338,11 @@ def render_history_page(project_root: Path) -> None:
             data=csv_bytes,
             file_name="oncolens_prediction_history.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
         )
 
     with col2:
-        if st.button("Clear session history", use_container_width=True):
+        if st.button("Clear session history", width="stretch"):
             clear_history()
             st.rerun()
 

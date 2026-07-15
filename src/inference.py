@@ -26,6 +26,21 @@ from utils import get_device
 # Load Model
 # ==========================================================
 
+
+
+MODEL_PATHS = {
+    "resnet50": "models/best/oncolens_resnet50_best.pt",
+    "densenet121": "models/best/oncolens_densenet121_best.pt",
+    "efficientnet_b0": "models/best/oncolens_efficientnet_b0_best.pt",
+}
+
+
+
+DEVICE = torch.device(
+    "cuda" if torch.cuda.is_available() else "cpu"
+)
+
+
 def load_model(
     checkpoint: str,
     architecture: str = config.DEFAULT_MODEL,
@@ -89,6 +104,20 @@ def preprocess_for_inference(
 # ==========================================================
 # Predict from PIL Image
 # ==========================================================
+
+
+def load_ensemble_models():
+    """Load all three trained ensemble models."""
+    return {
+        architecture: load_model(
+            checkpoint=checkpoint,
+            architecture=architecture,
+            device=DEVICE,
+        )
+        for architecture, checkpoint in MODEL_PATHS.items()
+    }
+
+
 
 def predict_from_pil(
     pil_image: Image.Image,

@@ -69,7 +69,7 @@ def render_analysis_workstation(settings: dict) -> None:
 
     preview_col, action_col = st.columns([3, 1])
     with preview_col:
-        st.image(raw_image, caption=f"Study image · {uploaded.name}", use_container_width=True)
+        st.image(raw_image, caption=f"Study image · {uploaded.name}", width="stretch")
     with action_col:
         st.markdown("**Analysis controls**")
         if not patient["patient_id"]:
@@ -77,7 +77,7 @@ def render_analysis_workstation(settings: dict) -> None:
         analyze = st.button(
             "Run AI Analysis",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             disabled=not patient["patient_id"],
         )
         st.caption(
