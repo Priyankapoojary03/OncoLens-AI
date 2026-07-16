@@ -160,60 +160,51 @@ def predict_from_pil(
 # Complete Prediction Pipeline
 # ==========================================================
 
-def predict_image(
-    image_path,
-    checkpoint,
-    architecture=config.DEFAULT_MODEL,
-    use_clahe=True,
-):
 
-    device = get_device()
+def predict_image(pil_image, models):
+    """
+    Run weighted ensemble inference on a PIL image.
+    """
 
-    model = load_model(
-        checkpoint=checkpoint,
-        architecture=architecture,
-        device=device,
+    probabilities = {}
+
+    for architecture, model in models.items():
+
+        _, _, probs = predict_from_pil(
+            pil_image,
+            model,
+        )
+
+        probabilities[architecture] = float(probs[1])
+
+    malignant_probability = (
+        0.60 * probabilities["resnet50"] +
+        0.20 * probabilities["densenet121"] +
+        0.20 * probabilities["efficientnet_b0"]
     )
 
-    processed_image, pil_image = preprocess_for_inference(
-        image_path,
-        use_clahe=use_clahe,
+    benign_probability = 1.0 - malignant_probability
+
+    prediction = (
+        "Malignant"
+        if malignant_probability >= 0.52
+        else "Benign"
     )
 
-    prediction, confidence, probabilities = predict_from_pil(
-        pil_image,
-        model,
-        device,
+    confidence = (
+        malignant_probability
+        if prediction == "Malignant"
+        else benign_probability
     )
 
     return {
-
-        "image_path": str(image_path),
-
-        "prediction": config.CLASS_NAMES[prediction],
-
-        "class_index": prediction,
-
-        "confidence": float(confidence),
-
-        "probabilities": {
-
-            config.CLASS_NAMES[0]: float(probabilities[0]),
-
-            config.CLASS_NAMES[1]: float(probabilities[1]),
-
-        },
-
-        "is_malignant": prediction == 1,
-
-        "device": str(device),
-
-        "preprocessed_image": pil_image,
-
-        "processed_array": processed_image,
-
+        "prediction": prediction,
+        "confidence": confidence,
+        "malignant_probability": malignant_probability,
+        "benign_probability": benign_probability,
+        "model_probabilities": probabilities,
+        "threshold": 0.52,
     }
-
 
 # ==========================================================
 # Find Default Checkpoint

@@ -377,19 +377,44 @@ def render_system_info_page(project_root: Path, settings: dict[str, Any]) -> Non
 
     with col2:
         st.markdown('<div class="ol-card"><div class="ol-card-title">Active Configuration</div>', unsafe_allow_html=True)
-        ckpt = settings["checkpoint"]
-        st.markdown(
-            f"""
-            | | |
-            |---|---|
-            | **Architecture** | `{settings['architecture']}` |
-            | **Checkpoint** | `{ckpt}` |
-            | **Checkpoint exists** | {'Yes' if ckpt.exists() else 'No'} |
-            | **CLAHE** | {'Enabled' if settings['use_clahe'] else 'Disabled'} |
-            | **Grad-CAM** | {'Enabled' if settings['show_gradcam'] else 'Disabled'} |
-            | **Server time** | {get_timestamp()} |
-            """
-        )
+        from ui.services import default_checkpoint_path
+
+        if settings["architecture"] == "ensemble":
+
+            resnet = default_checkpoint_path("resnet50", project_root)
+            dense = default_checkpoint_path("densenet121", project_root)
+            efficient = default_checkpoint_path("efficientnet_b0", project_root)
+
+            st.markdown(
+                f"""
+                | | |
+                |---|---|
+                | **Architecture** | Weighted Ensemble |
+                | **ResNet50** | {'✅' if resnet.exists() else '❌'} |
+                | **DenseNet121** | {'✅' if dense.exists() else '❌'} |
+                | **EfficientNet-B0** | {'✅' if efficient.exists() else '❌'} |
+                | **CLAHE** | {'Enabled' if settings['use_clahe'] else 'Disabled'} |
+                | **Grad-CAM** | {'Enabled' if settings['show_gradcam'] else 'Disabled'} |
+                | **Server time** | {get_timestamp()} |
+                """
+            )
+
+        else:
+
+            ckpt = settings["checkpoint"]
+
+            st.markdown(
+                f"""
+                | | |
+                |---|---|
+                | **Architecture** | `{settings['architecture']}` |
+                | **Checkpoint** | `{ckpt}` |
+                | **Checkpoint exists** | {'Yes' if ckpt is not None and ckpt.exists() else 'No'} |
+                | **CLAHE** | {'Enabled' if settings['use_clahe'] else 'Disabled'} |
+                | **Grad-CAM** | {'Enabled' if settings['show_gradcam'] else 'Disabled'} |
+                | **Server time** | {get_timestamp()} |
+                """
+            )
         st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown("---")
