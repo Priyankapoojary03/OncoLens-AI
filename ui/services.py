@@ -1,4 +1,7 @@
-"""Analysis and report services bridging Streamlit UI to backend modules."""
+
+"""
+Analysis and report services bridging Streamlit UI to backend modules.
+"""
 
 from __future__ import annotations
 
@@ -24,6 +27,10 @@ from preprocess import preprocess_image
 from report import ReportGenerator
 
 
+DECISION_THRESHOLD = 0.50
+BORDERLINE_MARGIN = 0.05
+
+
 @dataclass
 class AnalysisResult:
     """Structured output from a single analysis run."""
@@ -35,14 +42,20 @@ class AnalysisResult:
     prob_malignant: float
     is_malignant: bool
     preprocessed_image: Image.Image
+
     gradcam_overlay: Optional[np.ndarray] = None
     raw_image_path: Optional[Path] = None
     processed_image_path: Optional[Path] = None
     heatmap_path: Optional[Path] = None
     pdf_path: Optional[Path] = None
+
     architecture: str = "Ensemble"
     device: str = "cpu"
     metadata: dict[str, Any] = field(default_factory=dict)
+
+    is_borderline: bool = False
+    decision_threshold: float = DECISION_THRESHOLD
+    borderline_margin: float = BORDERLINE_MARGIN
 
 
 def resolve_path(path_str: str, project_root: Path) -> Path:
@@ -51,25 +64,41 @@ def resolve_path(path_str: str, project_root: Path) -> Path:
 
 
 def get_torch_device() -> torch.device:
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return torch.device(
+        "cuda" if torch.cuda.is_available() else "cpu"
+    )
 
 
-@st.cache_resource(show_spinner="Loading ensemble models…")
+@st.cache_resource(show_spinner="Loading ensemble models...")
 def load_cached_models():
     return load_ensemble_models()
 
 
-def preprocess_upload(image: Image.Image, use_clahe: bool) -> Image.Image:
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-        image.convert("RGB").save(tmp.name)
-        tmp_path = tmp.name
+def preprocess_upload(
+    image: Image.Image,
+    use_clahe: bool,
+) -> Image.Image:
 
-    processed = preprocess_image(
-        tmp_path,
-        use_clahe=use_clahe,
-    )
+    tmp_path = None
 
-    return Image.fromarray(processed)
+    try:
+        with tempfile.NamedTemporaryFile(
+            suffix=".png",
+            delete=False,
+        ) as tmp:
+            image.convert("RGB").save(tmp.name)
+            tmp_path = tmp.name
+
+        processed = preprocess_image(
+            tmp_path,
+            use_clahe=use_clahe,
+        )
+
+        return Image.fromarray(processed)
+
+    finally:
+        if tmp_path and Path(tmp_path).exists():
+            Path(tmp_path).unlink()
 
 
 def generate_gradcam_overlay(
@@ -77,6 +106,7 @@ def generate_gradcam_overlay(
     model: torch.nn.Module,
     architecture: str = "resnet50",
 ) -> np.ndarray:
+
     device = next(model.parameters()).device
 
     input_tensor = (
@@ -87,18 +117,23 @@ def generate_gradcam_overlay(
 
     cam = GradCAM(
         model=model,
-        target_layers=[get_target_layer(model, architecture)],
+        target_layers=[
+            get_target_layer(model, architecture)
+        ],
     )
 
     grayscale_cam = cam(
         input_tensor=input_tensor
     )[0]
 
-    rgb_img = np.array(
-        pil_image.resize(
-            (config.IMG_SIZE, config.IMG_SIZE)
-        )
-    ).astype(np.float32) / 255.0
+    rgb_img = (
+        np.array(
+            pil_image.resize(
+                (config.IMG_SIZE, config.IMG_SIZE)
+            )
+        ).astype(np.float32)
+        / 255.0
+    )
 
     return show_cam_on_image(
         rgb_img,
@@ -111,14 +146,21 @@ def save_image(
     image: Image.Image | np.ndarray,
     path: Path,
 ) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
+
+    path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
 
     if isinstance(image, Image.Image):
         image.save(path)
     else:
         cv2.imwrite(
             str(path),
-            cv2.cvtColor(image, cv2.COLOR_RGB2BGR),
+            cv2.cvtColor(
+                image,
+                cv2.COLOR_RGB2BGR,
+            ),
         )
 
     return path
@@ -133,6 +175,7 @@ def run_analysis(
     project_root: Path,
     patient_id: str = "UNKNOWN",
 ) -> AnalysisResult:
+
     device = get_torch_device()
 
     pil_processed = preprocess_upload(
@@ -140,17 +183,69 @@ def run_analysis(
         use_clahe=use_clahe,
     )
 
+    # Load the three-model ensemble.
     models = load_cached_models()
 
+    # Centralized ensemble prediction.
     prediction = predict_image(
         pil_processed,
         models,
     )
 
-    is_malignant = prediction["prediction"] == "Malignant"
-    pred_idx = 1 if is_malignant else 0
+    prob_benign = float(
+        prediction["benign_probability"]
+    )
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    prob_malignant = float(
+        prediction["malignant_probability"]
+    )
+
+    probabilities = np.array(
+        [prob_benign, prob_malignant],
+        dtype=np.float64,
+    )
+
+    if (
+        probabilities.shape != (2,)
+        or not np.isfinite(probabilities).all()
+        or np.any(probabilities < 0)
+        or np.any(probabilities > 1)
+        or not np.isclose(
+            probabilities.sum(),
+            1.0,
+            atol=1e-4,
+        )
+    ):
+        raise ValueError(
+            "Invalid ensemble probability output. "
+            "Expected two probabilities between 0 and 1 "
+            "that sum to 1."
+        )
+
+    pred_idx = int(np.argmax(probabilities))
+
+    confidence = float(
+        probabilities[pred_idx]
+    )
+
+    is_malignant = pred_idx == 1
+
+    # Borderline decision indicator.
+    threshold = float(
+        prediction.get(
+            "threshold",
+            DECISION_THRESHOLD,
+        )
+    )
+
+    is_borderline = (
+        abs(prob_malignant - threshold)
+        <= BORDERLINE_MARGIN
+    )
+
+    timestamp = datetime.now().strftime(
+        "%Y%m%d_%H%M%S"
+    )
 
     safe_id = "".join(
         c if c.isalnum() else "_"
@@ -159,8 +254,13 @@ def run_analysis(
 
     base_name = f"{safe_id}_{timestamp}"
 
-    pred_dir = project_root / config.PREDICTION_DIR
-    heatmap_dir = project_root / config.HEATMAP_DIR
+    pred_dir = (
+        project_root / config.PREDICTION_DIR
+    )
+
+    heatmap_dir = (
+        project_root / config.HEATMAP_DIR
+    )
 
     raw_path = save_image(
         raw_image,
@@ -176,9 +276,12 @@ def run_analysis(
     heatmap_path = None
 
     if generate_gradcam:
+
+        # ResNet50 is used for ensemble Grad-CAM.
         gradcam_overlay = generate_gradcam_overlay(
             pil_processed,
             models["resnet50"],
+            "resnet50",
         )
 
         heatmap_path = save_image(
@@ -189,9 +292,9 @@ def run_analysis(
     return AnalysisResult(
         prediction_index=pred_idx,
         prediction_label=prediction["prediction"],
-        confidence=float(prediction["confidence"]),
-        prob_benign=float(prediction["benign_probability"]),
-        prob_malignant=float(prediction["malignant_probability"]),
+        confidence=confidence,
+        prob_benign=prob_benign,
+        prob_malignant=prob_malignant,
         is_malignant=is_malignant,
         preprocessed_image=pil_processed,
         gradcam_overlay=gradcam_overlay,
@@ -200,9 +303,15 @@ def run_analysis(
         heatmap_path=heatmap_path,
         architecture="Ensemble",
         device=str(device),
+        is_borderline=is_borderline,
+        decision_threshold=threshold,
+        borderline_margin=BORDERLINE_MARGIN,
         metadata={
-            "threshold": prediction["threshold"],
-            "model_probabilities": prediction["model_probabilities"],
+            "threshold": threshold,
+            "model_probabilities": prediction.get(
+                "model_probabilities",
+                {},
+            ),
         },
     )
 
@@ -212,6 +321,7 @@ def generate_pdf_report(
     patient_id: str,
     project_root: Path,
 ) -> Path:
+
     report_gen = ReportGenerator(
         report_dir=str(
             project_root / config.REPORT_DIR
@@ -233,6 +343,7 @@ def generate_pdf_report(
     )
 
     result.pdf_path = Path(pdf_path)
+
     return result.pdf_path
 
 
@@ -240,6 +351,7 @@ def default_checkpoint_path(
     architecture: str,
     project_root: Path,
 ) -> Path:
+
     return (
         project_root
         / config.BEST_MODEL_DIR

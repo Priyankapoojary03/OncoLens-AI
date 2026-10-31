@@ -1,34 +1,48 @@
 # Python
 __pycache__/
 *.py[cod]
-*.egg-info/
+*.pyo
+
+# Virtual environments
 .venv/
 venv/
 env/
 
-# Data & models (large files — download/train locally)
-data/raw/**/*
-data/processed/**/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
-models/*.pt
-results/**/*
-!models/.gitkeep
-!results/.gitkeep
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
 
-# Jupyter
-.ipynb_checkpoints/
-notebooks/.ipynb_checkpoints/
+# Datasets
+data/raw/
+data/processed/
+data/processed.zip
 
-# IDE & OS
-.idea/
-.vscode/
+# Model weights and backups
+*.pt
+*.pth
+models/backup_v1/
+models/checkpoints/
+
+# Generated outputs
+results/
+reports/
+predictions/
+heatmaps/
+uploads/
+runs/
+
+# Backup files
+*.backup
+*.bak
+
+# Temporary files
+*.tmp
+*.log
 .DS_Store
 Thumbs.db
 
-# Streamlit
-.streamlit/secrets.toml
-
-# Temp
-*.tmp
-gradcam_output.png
+# IDE
+.vscode/
+.idea/

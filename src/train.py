@@ -345,17 +345,9 @@ def train_model(
 
     print("Loading Dataset...")
 
-    train_loader, val_loader,test_loader, labels = get_dataloaders(
-
-        processed_dir=data_dir,
-
-        batch_size=batch_size,
-
-        val_split=config.VALIDATION_SPLIT,
-
-        seed=config.SEED,
-
-        )
+    train_loader, val_loader, test_loader, labels = get_dataloaders(
+        batch_size=batch_size
+    )
 
     print("Dataset Loaded Successfully")
 
@@ -409,17 +401,8 @@ def train_model(
         # ======================================================
     # Loss Function
     # ======================================================
-    train_indices = np.asarray(train_loader.dataset.indices)
-
-    train_labels = labels[train_indices]
-
-    criterion = compute_weighted_loss(
-
-        train_labels,
-
-        DEVICE,
-
-    )
+    train_labels = train_loader.dataset.data["label"].to_numpy()
+    criterion = compute_weighted_loss(train_labels, config.DEVICE)
 
     # ======================================================
     # Optimizer

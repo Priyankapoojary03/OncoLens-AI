@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -9,6 +9,7 @@ import config
 DATA_DIR = Path(config.PROCESSED_DATA_DIR)
 SPLIT_DIR = Path("data/splits")
 
+# Confirmed identical image with conflicting labels
 EXCLUDE = {
     "benign (433).png",
     "malignant (145).png",
